@@ -6,7 +6,9 @@ package dir
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/opencontainers/selinux/go-selinux"
@@ -70,7 +72,8 @@ func IsDirectory(name string) bool {
 	return err == nil && fi.Mode().IsDir()
 }
 
-// GetAll return a list of dirs in given base path
+// GetAll returns the names of the directories in the given base path.
+// Symbolic links to directories are included.
 func GetAll(base string) ([]string, error) {
 	var dirs []string
 	if !IsDirectory(base) {
@@ -82,7 +85,7 @@ func GetAll(base string) ([]string, error) {
 	}
 
 	for _, f := range fileInfos {
-		if f.IsDir() {
+		if f.IsDir() || (f.Type()&fs.ModeSymlink != 0 && IsDirectory(filepath.Join(base, f.Name()))) {
 			dirs = append(dirs, f.Name())
 		}
 	}

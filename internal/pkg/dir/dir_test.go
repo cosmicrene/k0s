@@ -6,6 +6,7 @@ package dir_test
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/k0sproject/k0s/internal/pkg/dir"
@@ -28,4 +29,25 @@ func TestGetAll(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, []string{"dir1"}, dirs)
 	})
+	t.Run("symlinks", func(t *testing.T) {
+		tmpDir, target := t.TempDir(), t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(target, "file1"), []byte{}, 0600))
+		symlink(t, target, filepath.Join(tmpDir, "dirlink"))
+		symlink(t, filepath.Join(target, "file1"), filepath.Join(tmpDir, "filelink"))
+		symlink(t, filepath.Join(target, "missing"), filepath.Join(tmpDir, "brokenlink"))
+
+		dirs, err := dir.GetAll(tmpDir)
+		require.NoError(t, err)
+		require.Equal(t, []string{"dirlink"}, dirs)
+	})
+}
+
+func symlink(t *testing.T, oldname, newname string) {
+	t.Helper()
+	if err := os.Symlink(oldname, newname); err != nil {
+		if runtime.GOOS == "windows" {
+			t.Skip("Cannot create symlinks:", err)
+		}
+		require.NoError(t, err)
+	}
 }
